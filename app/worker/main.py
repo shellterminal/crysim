@@ -3,9 +3,9 @@ from __future__ import annotations
 import time
 
 from app.config import get_settings
-from app.db import Base, create_session_factory
+from app.db import create_session_factory
 from app.models import SyncRun
-from app.services.bootstrap import seed_reference_data
+from app.services.bootstrap import initialize_database
 from app.services.coinbase import CoinbasePublicClient
 from app.services.markets import activate_market, sync_products
 from app.services.queue import ACTIVATION_QUEUE, SYNC_QUEUE, JobQueue
@@ -14,13 +14,9 @@ from app.services.queue import ACTIVATION_QUEUE, SYNC_QUEUE, JobQueue
 def main() -> None:
     settings = get_settings()
     session_factory = create_session_factory(settings)
-    Base.metadata.create_all(bind=session_factory.kw["bind"])
     queue = JobQueue(settings)
     client = CoinbasePublicClient(settings.coinbase_api_base_url, bearer_token=settings.coinbase_bearer_token)
-
-    with session_factory() as session:
-        seed_reference_data(session, settings)
-        session.commit()
+    initialize_database(session_factory, settings)
 
     while True:
         payload = queue.pop(SYNC_QUEUE, timeout=1)

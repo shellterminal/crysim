@@ -1,5 +1,7 @@
-from sqlalchemy.orm import Session
+from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.db import Base
 from app.config import Settings
 from app.models import Asset, FeeSchedule, SlippageModel
 
@@ -35,3 +37,26 @@ def seed_reference_data(session: Session, settings: Settings) -> None:
         )
 
     session.flush()
+
+
+def initialize_database(session_factory: sessionmaker[Session], settings: Settings) -> None:
+    engine = session_factory.kw.get("bind")
+    if engine is None:
+        raise RuntimeError("session factory is missing a bound engine")
+
+    with engine.begin() as connection:
+        lock_acquired = False
+        if engine.dialect.name == "postgresql":
+            connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": 4815162342})
+            lock_acquired = True
+        try:
+            Base.metadata.create_all(bind=connection)
+            seed_session = Session(bind=connection)
+            try:
+                seed_reference_data(seed_session, settings)
+                seed_session.flush()
+            finally:
+                seed_session.close()
+        finally:
+            if lock_acquired:
+                connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": 4815162342})

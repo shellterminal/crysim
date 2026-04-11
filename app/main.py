@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import ApiKeyDependency, require_ops_cookie
 from app.config import Settings, get_settings
-from app.db import Base, create_session_factory
+from app.db import create_session_factory
 from app.dependencies import DbSession
 from app.models import AgentDecision, AgentRun, Fill, Market, MarketAlert, MarketCandle, Order, PnlEvent, PostmortemReport, Position, RiskReview, StrategicReview, SyncRun
 from app.schemas import (
@@ -32,7 +32,7 @@ from app.schemas import (
     WalletCreateRequest,
     WalletResponse,
 )
-from app.services.bootstrap import seed_reference_data
+from app.services.bootstrap import initialize_database
 from app.services.coinbase import CoinbaseClientProtocol, CoinbasePublicClient, MockCoinbaseClient
 from app.services.markets import (
     activate_market,
@@ -63,14 +63,7 @@ def build_coinbase_client(settings: Settings) -> CoinbaseClientProtocol:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings: Settings = app.state.settings
-    engine = app.state.session_factory.kw.get("bind")
-    Base.metadata.create_all(bind=engine)
-    session = app.state.session_factory()
-    try:
-        seed_reference_data(session, settings)
-        session.commit()
-    finally:
-        session.close()
+    initialize_database(app.state.session_factory, settings)
     yield
 
 

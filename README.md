@@ -8,12 +8,12 @@ Crysim is a Docker-first backend for agent-driven crypto paper trading. It provi
 - storage endpoints for external agent decisions, reviews, and alerts
 - a small internal ops UI
 - Prometheus and Grafana integration for Portainer stack deployments
-- this was entirely vibe coded with GPT 5.4 and Codex
+- built with GPT-5.4 and Codex
 
 ## Quick start
 
 1. Copy `.env.example` to `.env`.
-2. Set `APP_API_KEY` and any Coinbase token if you have one.
+2. Set `APP_API_KEY`. Coinbase credentials are optional for v1 because the current market-data integration uses public endpoints.
 3. Start the stack:
 
 ```powershell
