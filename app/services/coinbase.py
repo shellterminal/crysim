@@ -89,12 +89,43 @@ class CoinbasePublicClient:
         )
         response.raise_for_status()
         payload = response.json()
+        best_bid = Decimal(str(payload.get("best_bid", "0")))
+        best_ask = Decimal(str(payload.get("best_ask", "0")))
+        trade_price = self._extract_trade_price(payload)
+        price = trade_price
+        if price is None and best_bid > 0 and best_ask > 0:
+            price = ((best_bid + best_ask) / Decimal("2")).quantize(Decimal("0.000000000001"))
+        if price is None:
+            product_snapshot = self.get_product(product_id)
+            price = product_snapshot.price
+            if best_bid == 0:
+                best_bid = product_snapshot.bid
+            if best_ask == 0:
+                best_ask = product_snapshot.ask
         return TickerRecord(
             product_id=product_id,
-            price=Decimal(str(payload["price"])),
-            bid=Decimal(str(payload.get("best_bid", payload["price"]))),
-            ask=Decimal(str(payload.get("best_ask", payload["price"]))),
+            price=price,
+            bid=best_bid if best_bid > 0 else price,
+            ask=best_ask if best_ask > 0 else price,
             volume_24h=Decimal(str(payload.get("volume_24_h", "0"))),
+            observed_at=datetime.now(UTC),
+        )
+
+    def get_product(self, product_id: str) -> TickerRecord:
+        response = httpx.get(
+            f"{self.base_url}/api/v3/brokerage/market/products/{product_id}",
+            headers=self._headers(),
+            timeout=self.timeout,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        price = Decimal(str(payload["price"]))
+        return TickerRecord(
+            product_id=product_id,
+            price=price,
+            bid=Decimal(str(payload.get("best_bid_price", payload.get("price", "0")))),
+            ask=Decimal(str(payload.get("best_ask_price", payload.get("price", "0")))),
+            volume_24h=Decimal(str(payload.get("volume_24h", "0"))),
             observed_at=datetime.now(UTC),
         )
 
@@ -126,6 +157,19 @@ class CoinbasePublicClient:
             )
             for item in candles
         ]
+
+    @staticmethod
+    def _extract_trade_price(payload: dict) -> Decimal | None:
+        trades = payload.get("trades") or []
+        if trades:
+            first_trade = trades[0]
+            price = first_trade.get("price")
+            if price is not None:
+                return Decimal(str(price))
+        top_level_price = payload.get("price")
+        if top_level_price is not None:
+            return Decimal(str(top_level_price))
+        return None
 
 
 class MockCoinbaseClient:
