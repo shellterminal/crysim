@@ -8,6 +8,7 @@ Crysim is a Docker-first backend for agent-driven crypto paper trading. It provi
 - storage endpoints for external agent decisions, reviews, and alerts
 - a small internal ops UI
 - Prometheus and Grafana integration for Portainer stack deployments
+- this was entirely vibe coded with GPT 5.4 and Codex
 
 ## Quick start
 
