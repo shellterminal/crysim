@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from app.enums import MarketStatus, OrderSide
 
@@ -12,13 +12,20 @@ class ModelBase(BaseModel):
 
 
 class MarketConfigureRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
     base_asset: str
     quote_asset: str
     source_exchange: str = "coinbase"
     preferred_product_id: str | None = None
-    desired_timeframes: list[str] = Field(default_factory=lambda: ["1m", "5m", "1h"])
+    desired_timeframes: list[str] = Field(
+        default_factory=lambda: ["1m", "5m", "1h"],
+        validation_alias=AliasChoices("desired_timeframes", "timeframes"),
+    )
     sync_profile: str = "standard"
-    enable_paper_trading: bool = True
+    enable_paper_trading: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("enable_paper_trading", "paper_trading_enabled"),
+    )
     requested_by: str = "agent"
     request_key: str | None = None
 
@@ -84,11 +91,12 @@ class BalanceResponse(BaseModel):
 
 
 class OrderPreviewRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
     wallet_id: str
     market_id: str
     side: OrderSide
-    quote_size: Decimal | None = None
-    base_size: Decimal | None = None
+    quote_size: Decimal | None = Field(default=None, validation_alias=AliasChoices("quote_size", "quote_amount"))
+    base_size: Decimal | None = Field(default=None, validation_alias=AliasChoices("base_size", "base_amount"))
     requested_by: str | None = None
     idempotency_key: str | None = None
 

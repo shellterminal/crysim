@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -162,8 +162,20 @@ def register_routes(app: FastAPI) -> None:
         )
 
     @app.get(f"{app.state.settings.api_prefix}/markets", response_model=list[MarketResponse], dependencies=[ApiKeyDependency])
-    def api_list_markets(session: Session = DbSession) -> list[Market]:
-        return list_markets(session)
+    def api_list_markets(
+        base_asset: str | None = None,
+        quote_asset: str | None = None,
+        source_exchange: str | None = None,
+        market_status: str | None = Query(default=None, alias="status"),
+        session: Session = DbSession,
+    ) -> list[Market]:
+        return list_markets(
+            session,
+            base_asset=base_asset,
+            quote_asset=quote_asset,
+            source_exchange=source_exchange,
+            market_status=market_status,
+        )
 
     @app.get(f"{app.state.settings.api_prefix}/markets/discovered", response_model=list[MarketResponse], dependencies=[ApiKeyDependency])
     def api_list_discovered_markets(session: Session = DbSession) -> list[Market]:

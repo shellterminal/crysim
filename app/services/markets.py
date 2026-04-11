@@ -24,10 +24,25 @@ def market_request_key(source_exchange: str, base_asset: str, quote_asset: str, 
     return f"{source_exchange}:{normalize_symbol(base_asset)}-{normalize_symbol(quote_asset)}"
 
 
-def list_markets(session: Session, discovered_only: bool = False) -> list[Market]:
+def list_markets(
+    session: Session,
+    discovered_only: bool = False,
+    base_asset: str | None = None,
+    quote_asset: str | None = None,
+    source_exchange: str | None = None,
+    market_status: str | None = None,
+) -> list[Market]:
     query = session.query(Market).order_by(Market.base_asset_symbol, Market.quote_asset_symbol)
     if discovered_only:
         query = query.filter(Market.status == MarketStatus.DISCOVERED.value)
+    if base_asset:
+        query = query.filter(Market.base_asset_symbol == normalize_symbol(base_asset))
+    if quote_asset:
+        query = query.filter(Market.quote_asset_symbol == normalize_symbol(quote_asset))
+    if source_exchange:
+        query = query.filter(Market.source_exchange == source_exchange.lower().strip())
+    if market_status:
+        query = query.filter(Market.status == market_status.strip())
     return query.all()
 
 
