@@ -47,6 +47,12 @@ class CoinbaseClientProtocol(Protocol):
 
 
 class CoinbasePublicClient:
+    _granularity_map = {
+        "1m": ("ONE_MINUTE", 60),
+        "5m": ("FIVE_MINUTE", 300),
+        "1h": ("ONE_HOUR", 3600),
+    }
+
     def __init__(self, base_url: str, bearer_token: str | None = None, timeout: float = 10.0) -> None:
         self.base_url = base_url.rstrip("/")
         self.bearer_token = bearer_token
@@ -130,16 +136,18 @@ class CoinbasePublicClient:
         )
 
     def get_candles(self, product_id: str, timeframe: str) -> list[CandleRecord]:
-        granularity_map = {"1m": "ONE_MINUTE", "5m": "FIVE_MINUTE", "1h": "ONE_HOUR"}
+        granularity, seconds_per_bucket = self._granularity_map.get(timeframe, ("ONE_MINUTE", 60))
+        limit = 300
         end = datetime.now(UTC)
-        start = end - timedelta(hours=24)
+        start = end - timedelta(seconds=seconds_per_bucket * limit)
         response = httpx.get(
             f"{self.base_url}/api/v3/brokerage/market/products/{product_id}/candles",
             headers=self._headers(),
             params={
                 "start": int(start.timestamp()),
                 "end": int(end.timestamp()),
-                "granularity": granularity_map.get(timeframe, "ONE_MINUTE"),
+                "granularity": granularity,
+                "limit": limit,
             },
             timeout=self.timeout,
         )
@@ -170,6 +178,11 @@ class CoinbasePublicClient:
         if top_level_price is not None:
             return Decimal(str(top_level_price))
         return None
+
+    @classmethod
+    def candle_window(cls, timeframe: str, limit: int = 300) -> tuple[str, int]:
+        granularity, seconds_per_bucket = cls._granularity_map.get(timeframe, ("ONE_MINUTE", 60))
+        return granularity, seconds_per_bucket * limit
 
 
 class MockCoinbaseClient:
