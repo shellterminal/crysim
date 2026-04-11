@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Crysim Ops Login</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; background: #f6f7f9; color: #1a1a1a; }
+      form { max-width: 360px; padding: 24px; background: white; border: 1px solid #d4d9de; border-radius: 8px; }
+      input, button { width: 100%; padding: 10px; margin-top: 12px; border-radius: 6px; border: 1px solid #c3c9d1; }
+      button { background: #111827; color: white; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <form action="/ops/login" method="post">
+      <h1>Crysim Ops</h1>
+      <p>Enter the shared API key to open the internal dashboard.</p>
+      <input type="password" name="api_key" placeholder="API key" required>
+      <button type="submit">Open dashboard</button>
+    </form>
+  </body>
+</html>

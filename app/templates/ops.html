@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Crysim Ops</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 24px; background: #f4f6f8; color: #111827; }
+      h1, h2 { margin-bottom: 8px; }
+      .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+      section { background: white; border: 1px solid #d5dbe3; border-radius: 8px; padding: 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #e5e7eb; }
+      .metric { font-size: 28px; font-weight: 700; }
+      .muted { color: #6b7280; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Crysim Ops</h1>
+    <p class="muted">Recent trades, sync health, ledger state, and configured markets.</p>
+    <div class="grid">
+      <section>
+        <h2>Enabled Markets</h2>
+        <div class="metric">{{ enabled_market_count }}</div>
+      </section>
+      <section>
+        <h2>Recent Syncs</h2>
+        <table>
+          <thead><tr><th>Type</th><th>State</th><th>Started</th></tr></thead>
+          <tbody>
+            {% for run in sync_runs %}
+            <tr><td>{{ run.job_type }}</td><td>{{ run.state }}</td><td>{{ run.started_at }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Recent Fills</h2>
+        <table>
+          <thead><tr><th>Order</th><th>Market</th><th>Price</th><th>Base</th><th>Fee</th></tr></thead>
+          <tbody>
+            {% for fill in fills %}
+            <tr><td>{{ fill.order_id[:8] }}</td><td>{{ fill.market_id[:8] }}</td><td>{{ fill.price }}</td><td>{{ fill.base_size }}</td><td>{{ fill.fee_amount }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Ledger Positions</h2>
+        <table>
+          <thead><tr><th>Wallet</th><th>Market</th><th>Qty</th><th>Avg Entry</th><th>Realized PnL</th></tr></thead>
+          <tbody>
+            {% for position in positions %}
+            <tr><td>{{ position.wallet_id[:8] }}</td><td>{{ position.market_id[:8] }}</td><td>{{ position.quantity }}</td><td>{{ position.avg_entry_price }}</td><td>{{ position.realized_pnl_quote }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Market Catalog</h2>
+        <table>
+          <thead><tr><th>Product</th><th>Status</th><th>Tradable</th><th>Paper</th></tr></thead>
+          <tbody>
+            {% for market in markets %}
+            <tr><td>{{ market.external_product_id }}</td><td>{{ market.status }}</td><td>{{ market.tradable }}</td><td>{{ market.paper_trading_enabled }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </body>
+</html>
