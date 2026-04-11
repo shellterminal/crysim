@@ -15,10 +15,11 @@ from app.auth import ApiKeyDependency, require_ops_cookie
 from app.config import Settings, get_settings
 from app.db import create_session_factory
 from app.dependencies import DbSession
-from app.models import AgentDecision, AgentRun, Fill, Market, MarketAlert, MarketCandle, Order, PnlEvent, PostmortemReport, Position, RiskReview, StrategicReview, SyncRun
+from app.models import AgentDecision, AgentRun, Fill, Market, MarketAlert, MarketCandle, Order, PnlEvent, PostmortemReport, Position, RiskReview, StrategicReview, SyncRun, Wallet
 from app.schemas import (
     AgentDecisionRequest,
     AgentRunRequest,
+    BalanceResponse,
     DepositRequest,
     MarketAlertRequest,
     MarketConfigResponse,
@@ -27,10 +28,12 @@ from app.schemas import (
     MarketResponse,
     OrderPreviewRequest,
     OrderResponse,
+    PositionResponse,
     ReviewRequest,
     RiskReviewRequest,
     WalletCreateRequest,
     WalletResponse,
+    WalletSummaryResponse,
 )
 from app.services.bootstrap import initialize_database
 from app.services.coinbase import CoinbaseClientProtocol, CoinbasePublicClient, MockCoinbaseClient
@@ -48,7 +51,15 @@ from app.services.markets import (
     sync_products,
 )
 from app.services.queue import JobQueue
-from app.services.simulation import create_wallet, deposit_to_wallet, execute_order, preview_order, wallet_balances
+from app.services.simulation import (
+    create_wallet,
+    deposit_to_wallet,
+    execute_order,
+    list_wallet_summaries,
+    preview_order,
+    wallet_balances,
+    wallet_positions,
+)
 
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -297,14 +308,41 @@ def register_routes(app: FastAPI) -> None:
     def api_create_wallet(payload: WalletCreateRequest, session: Session = DbSession):
         return create_wallet(session, payload.name, payload.owner_ref)
 
+    @app.get(f"{app.state.settings.api_prefix}/wallets", response_model=list[WalletSummaryResponse], dependencies=[ApiKeyDependency])
+    def api_list_wallets(session: Session = DbSession):
+        return list_wallet_summaries(session)
+
+    @app.get(f"{app.state.settings.api_prefix}/wallets/{{wallet_id}}", response_model=WalletSummaryResponse, dependencies=[ApiKeyDependency])
+    def api_get_wallet(wallet_id: str, session: Session = DbSession):
+        wallet = session.query(Wallet).filter(Wallet.id == wallet_id).one_or_none()
+        if wallet is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="wallet_not_found")
+        return {
+            "id": wallet.id,
+            "name": wallet.name,
+            "owner_ref": wallet.owner_ref,
+            "created_at": wallet.created_at,
+            "balances": [BalanceResponse.model_validate(balance).model_dump() for balance in wallet_balances(session, wallet_id)],
+        }
+
     @app.post(f"{app.state.settings.api_prefix}/wallets/{{wallet_id}}/deposits", dependencies=[ApiKeyDependency])
     def api_wallet_deposit(wallet_id: str, payload: DepositRequest, session: Session = DbSession):
         tx = deposit_to_wallet(session, wallet_id, payload)
         return {"transaction_id": tx.id, "reference": tx.reference}
 
-    @app.get(f"{app.state.settings.api_prefix}/wallets/{{wallet_id}}/balances", dependencies=[ApiKeyDependency])
+    @app.get(f"{app.state.settings.api_prefix}/wallets/{{wallet_id}}/balances", response_model=list[BalanceResponse], dependencies=[ApiKeyDependency])
     def api_wallet_balances(wallet_id: str, session: Session = DbSession):
+        wallet = session.query(Wallet).filter(Wallet.id == wallet_id).one_or_none()
+        if wallet is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="wallet_not_found")
         return wallet_balances(session, wallet_id)
+
+    @app.get(f"{app.state.settings.api_prefix}/wallets/{{wallet_id}}/positions", response_model=list[PositionResponse], dependencies=[ApiKeyDependency])
+    def api_wallet_positions(wallet_id: str, open_only: bool = False, session: Session = DbSession):
+        wallet = session.query(Wallet).filter(Wallet.id == wallet_id).one_or_none()
+        if wallet is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="wallet_not_found")
+        return wallet_positions(session, wallet_id, open_only=open_only)
 
     @app.post(f"{app.state.settings.api_prefix}/orders/preview", response_model=OrderResponse, dependencies=[ApiKeyDependency])
     def api_order_preview(payload: OrderPreviewRequest, request: Request, session: Session = DbSession):

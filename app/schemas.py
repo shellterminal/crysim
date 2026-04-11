@@ -90,6 +90,23 @@ class BalanceResponse(BaseModel):
     amount: Decimal
 
 
+class WalletSummaryResponse(WalletResponse):
+    balances: list[BalanceResponse]
+
+
+class PositionResponse(ModelBase):
+    id: str
+    wallet_id: str
+    market_id: str
+    base_asset_symbol: str
+    quote_asset_symbol: str
+    quantity: Decimal
+    avg_entry_price: Decimal
+    cost_basis_quote: Decimal
+    realized_pnl_quote: Decimal
+    updated_at: datetime
+
+
 class OrderPreviewRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
     wallet_id: str

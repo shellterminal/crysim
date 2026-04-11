@@ -15,6 +15,10 @@ from app.schemas import DepositRequest, OrderPreviewRequest
 from app.services.markets import latest_market_tick
 
 
+def list_wallets(session: Session) -> list[Wallet]:
+    return session.query(Wallet).order_by(Wallet.created_at.desc()).all()
+
+
 def wallet_balances(session: Session, wallet_id: str) -> list[dict[str, Decimal | str]]:
     rows = (
         session.query(LedgerEntry.asset_symbol, func.coalesce(func.sum(LedgerEntry.amount), 0))
@@ -23,6 +27,40 @@ def wallet_balances(session: Session, wallet_id: str) -> list[dict[str, Decimal 
         .all()
     )
     return [{"asset_symbol": asset_symbol, "amount": amount} for asset_symbol, amount in rows]
+
+
+def list_wallet_summaries(session: Session) -> list[dict]:
+    wallets = list_wallets(session)
+    balance_rows = (
+        session.query(
+            LedgerEntry.wallet_id,
+            LedgerEntry.asset_symbol,
+            func.coalesce(func.sum(LedgerEntry.amount), 0),
+        )
+        .filter(LedgerEntry.wallet_id.is_not(None))
+        .group_by(LedgerEntry.wallet_id, LedgerEntry.asset_symbol)
+        .all()
+    )
+    balances_by_wallet: dict[str, list[dict[str, Decimal | str]]] = {}
+    for wallet_id, asset_symbol, amount in balance_rows:
+        balances_by_wallet.setdefault(wallet_id, []).append({"asset_symbol": asset_symbol, "amount": amount})
+    return [
+        {
+            "id": wallet.id,
+            "name": wallet.name,
+            "owner_ref": wallet.owner_ref,
+            "created_at": wallet.created_at,
+            "balances": balances_by_wallet.get(wallet.id, []),
+        }
+        for wallet in wallets
+    ]
+
+
+def wallet_positions(session: Session, wallet_id: str, open_only: bool = False) -> list[Position]:
+    query = session.query(Position).filter(Position.wallet_id == wallet_id).order_by(Position.updated_at.desc())
+    if open_only:
+        query = query.filter(Position.quantity > 0)
+    return query.all()
 
 
 def balance_for_asset(session: Session, wallet_id: str, asset_symbol: str) -> Decimal:

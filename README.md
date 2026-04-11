@@ -31,3 +31,4 @@ docker compose up --build
 - External agents call this backend; it does not run or schedule them.
 - The worker container handles market sync, market activation, and feature calculation.
 - For tests and local development, jobs can run inline by setting `RUN_JOBS_INLINE=true`.
+- Agent handoff and skill-import guidance lives in `docs/agent-skill-handoff.md`.
