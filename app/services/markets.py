@@ -242,6 +242,7 @@ def activate_market(session: Session, settings: Settings, client: CoinbaseClient
             source=market.source_exchange,
         )
     )
+    session.flush()
 
     timeframes = [sub.timeframe for sub in market.subscriptions if sub.is_active] or settings.default_timeframes
     for timeframe in timeframes:
@@ -270,6 +271,7 @@ def activate_market(session: Session, settings: Settings, client: CoinbaseClient
                         source=market.source_exchange,
                     )
                 )
+        session.flush()
         compute_features(session, market.id, timeframe)
 
     fresh_after = datetime.now(UTC) - timedelta(seconds=settings.market_freshness_seconds)
