@@ -50,6 +50,75 @@ def test_repeated_market_configuration_is_idempotent(client, headers):
     assert first.json()["id"] == second.json()["id"]
 
 
+def test_markets_endpoint_supports_symbol_filters(client, headers):
+    client.post(
+        "/v1/markets/configure",
+        headers=headers,
+        json={"base_asset": "BTC", "quote_asset": "USD", "requested_by": "tester"},
+    )
+    client.post(
+        "/v1/markets/configure",
+        headers=headers,
+        json={"base_asset": "ETH", "quote_asset": "USD", "requested_by": "tester"},
+    )
+
+    response = client.get("/v1/markets?base_asset=BTC&quote_asset=USD", headers=headers)
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["base_asset_symbol"] == "BTC"
+    assert payload[0]["quote_asset_symbol"] == "USD"
+
+
+def test_market_configuration_accepts_agent_friendly_aliases(client, headers):
+    response = client.post(
+        "/v1/markets/configure",
+        headers=headers,
+        json={
+            "base_asset": "BTC",
+            "quote_asset": "USD",
+            "timeframes": ["1m", "5m"],
+            "paper_trading_enabled": True,
+            "requested_by": "tester",
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["desired_timeframes"] == ["1m", "5m"]
+    assert payload["paper_trading_enabled"] is True
+
+
+def test_configure_returns_pending_when_inline_activation_fails(settings, headers):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.services.coinbase import MockCoinbaseClient
+
+    class FailingTickerClient(MockCoinbaseClient):
+        def get_ticker(self, product_id: str):
+            raise RuntimeError("ticker backend unavailable")
+
+    app = create_app(settings=settings, coinbase_client=FailingTickerClient())
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/markets/configure",
+            headers=headers,
+            json={
+                "base_asset": "BTC",
+                "quote_asset": "USD",
+                "requested_by": "tester",
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["market_id"] is not None
+    assert payload["state"] == "pending"
+    assert payload["reason_code"] == "activation_failed"
+    assert "ticker backend unavailable" in payload["reason_detail"]
+
+
 def test_paused_market_cannot_trade(client, headers):
     config = client.post(
         "/v1/markets/configure",
