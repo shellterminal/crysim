@@ -210,7 +210,13 @@ def register_routes(app: FastAPI) -> None:
         config = configure_market(session, request.app.state.settings, request.app.state.coinbase_client, payload)
         if config.market_id and config.state != "rejected":
             if request.app.state.settings.run_jobs_inline:
-                activate_market(session, request.app.state.settings, request.app.state.coinbase_client, config.market_id)
+                try:
+                    with session.begin_nested():
+                        activate_market(session, request.app.state.settings, request.app.state.coinbase_client, config.market_id)
+                except Exception as exc:
+                    config.state = "pending"
+                    config.reason_code = "activation_failed"
+                    config.reason_detail = str(exc)
             else:
                 dispatch_activation_job(request.app, config.market_id)
             session.flush()
@@ -360,7 +366,7 @@ def register_routes(app: FastAPI) -> None:
     @app.get(f"{app.state.settings.api_prefix}/fills", dependencies=[ApiKeyDependency])
     def api_list_fills(session: Session = DbSession):
         fills = session.query(Fill).order_by(Fill.created_at.desc()).limit(100).all()
-        return [{"id": fill.id, "order_id": fill.order_id, "market_id": fill.market_id, "price": fill.price, "base_size": fill.base_size, "quote_size": fill.quote_size, "fee_amount": fill.fee_amount, "fee_asset_symbol": fill.fee_asset_symbol, "slippage_bps": fill.slippage_bps, "created_at": fill.created_at} for fill in fills]
+        return [{"id": fill.id, "order_id": fill.order_id, "market_id": fill.market_id, "price": fill.price, "base_size": fill.base_size, "quote_size": fill.cuote_size, "fee_amount": fill.fee_amount, "fee_asset_symbol": fill.fee_asset_symbol, "slippage_bps": fill.slippage_bps, "created_at": fill.created_at} for fill in fills]
 
     @app.get(f"{app.state.settings.api_prefix}/pnl", dependencies=[ApiKeyDependency])
     def api_list_pnl(session: Session = DbSession):
